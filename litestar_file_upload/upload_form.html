@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>File Upload Service</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; }
+        .upload-box {
+            border: 2px dashed #ccc;
+            padding: 40px;
+            text-align: center;
+            margin: 20px 0;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .upload-box:hover { border-color: #4CAF50; }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover { background: #45a049; }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 5px;
+            display: none;
+        }
+        .error {
+            background: #ffebee;
+            color: #c62828;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📁 File Upload Service</h1>
+        <p>Upload images, PDFs, or text files (max 10 MB)</p>
+        
+        <div class="upload-box" onclick="document.getElementById('fileInput').click()">
+            <p>📤 Click to select files or drag & drop</p>
+            <input type="file" id="fileInput" multiple style="display: none;">
+        </div>
+        
+        <button onclick="uploadFiles()">Upload Files</button>
+        
+        <div id="result" class="result"></div>
+    </div>
+
+    <script>
+        async function uploadFiles() {
+            const input = document.getElementById('fileInput');
+            const resultDiv = document.getElementById('result');
+            
+            if (input.files.length === 0) {
+                alert('Please select files first');
+                return;
+            }
+            
+            const formData = new FormData();
+            
+            if (input.files.length === 1) {
+                formData.append('data', input.files[0]);
+                
+                try {
+                    const response = await fetch('http://127.0.0.1:8000/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    
+                    resultDiv.style.display = 'block';
+                    resultDiv.className = 'result';
+                    resultDiv.innerHTML = `
+                        <h3>✅ Upload Successful!</h3>
+                        <p><strong>File ID:</strong> ${data.file_id}</p>
+                        <p><strong>Original Name:</strong> ${data.original_name}</p>
+                        <p><strong>Size:</strong> ${data.size_bytes} bytes</p>
+                        <p><strong>Type:</strong> ${data.mime_type}</p>
+                        ${data.has_thumbnail ? '<p>✅ Thumbnail generated</p>' : ''}
+                        <p><a href="http://127.0.0.1:8000/download/${data.file_id}" download>Download File</a></p>
+                    `;
+                } catch (error) {
+                    resultDiv.style.display = 'block';
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `<h3>❌ Upload Failed</h3><p>${error.message}</p>`;
+                }
+            } else {
+                Array.from(input.files).forEach(file => {
+                    formData.append('data', file);
+                });
+                
+                try {
+                    const response = await fetch('http://127.0.0.1:8000/upload-multiple', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    
+                    resultDiv.style.display = 'block';
+                    resultDiv.className = 'result';
+                    resultDiv.innerHTML = `
+                        <h3>✅ ${data.length} Files Uploaded!</h3>
+                        ${data.map(f => `<p>📄 ${f.original_name} (${f.size_bytes} bytes)</p>`).join('')}
+                    `;
+                } catch (error) {
+                    resultDiv.style.display = 'block';
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `<h3>❌ Upload Failed</h3><p>${error.message}</p>`;
+                }
+            }
+        }
+    </script>
+</body>
+</html>
